@@ -1,0 +1,400 @@
+import React, { useMemo, useState } from "react";
+import { ShoppingCart, Search, SlidersHorizontal, X, Plus, Minus, Check, Trash2, Sparkles } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Button,
+} from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+  SheetFooter,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+// --- Mock catalog (replace with your products) ---
+const PRODUCTS = [
+  {
+    id: "1",
+    name: "Felpa Minimal",
+    price: 39.9,
+    category: "Abbigliamento",
+    img: "https://images.unsplash.com/photo-1548883354-7622d2d6cfaf?q=80&w=1200&auto=format&fit=crop",
+    tags: ["cotone", "unisex"],
+  },
+  {
+    id: "2",
+    name: "Cappellino Logo",
+    price: 19.9,
+    category: "Accessori",
+    img: "https://images.unsplash.com/photo-1534214526114-0ea4d6e4c61d?q=80&w=1200&auto=format&fit=crop",
+    tags: ["street", "taglia unica"],
+  },
+  {
+    id: "3",
+    name: "Tazza in Ceramica",
+    price: 12.5,
+    category: "Casa",
+    img: "https://images.unsplash.com/photo-1493299507161-cc56d2f12753?q=80&w=1200&auto=format&fit=crop",
+    tags: ["dishwasher-safe"],
+  },
+  {
+    id: "4",
+    name: "Zaino Daily",
+    price: 59.0,
+    category: "Accessori",
+    img: "https://images.unsplash.com/photo-1514477917009-389c76a86b68?q=80&w=1200&auto=format&fit=crop",
+    tags: ["impermeabile", "13\""],
+  },
+  {
+    id: "5",
+    name: "Poster A3 – Astratto",
+    price: 14.0,
+    category: "Casa",
+    img: "https://images.unsplash.com/photo-1545239351-1141bd82e8a6?q=80&w=1200&auto=format&fit=crop",
+    tags: ["stampa opaca"],
+  },
+  {
+    id: "6",
+    name: "Maglietta Basic",
+    price: 24.9,
+    category: "Abbigliamento",
+    img: "https://images.unsplash.com/photo-1452689842785-4a6f67d89e54?q=80&w=1200&auto=format&fit=crop",
+    tags: ["cotone bio"],
+  },
+];
+
+const CATEGORIES = ["Tutte", ...Array.from(new Set(PRODUCTS.map((p) => p.category)))];
+
+function currency(n) {
+  return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n);
+}
+
+export default function ShopMini() {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("Tutte");
+  const [sortBy, setSortBy] = useState("pop");
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cart, setCart] = useState({}); // id -> { product, qty }
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+
+  const items = useMemo(() => {
+    let list = PRODUCTS.filter((p) =>
+      (category === "Tutte" || p.category === category) &&
+      (p.name.toLowerCase().includes(query.toLowerCase()) ||
+        p.tags.some((t) => t.toLowerCase().includes(query.toLowerCase())))
+    );
+    if (sortBy === "price-asc") list = [...list].sort((a, b) => a.price - b.price);
+    if (sortBy === "price-desc") list = [...list].sort((a, b) => b.price - a.price);
+    if (sortBy === "az") list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    return list;
+  }, [query, category, sortBy]);
+
+  const cartCount = Object.values(cart).reduce((s, c) => s + c.qty, 0);
+  const cartTotal = Object.values(cart).reduce((s, c) => s + c.qty * c.product.price, 0);
+
+  function addToCart(product) {
+    setCart((prev) => {
+      const prevItem = prev[product.id];
+      return {
+        ...prev,
+        [product.id]: { product, qty: (prevItem?.qty || 0) + 1 },
+      };
+    });
+  }
+
+  function inc(id) {
+    setCart((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], qty: prev[id].qty + 1 },
+    }));
+  }
+  function dec(id) {
+    setCart((prev) => {
+      const nextQty = prev[id].qty - 1;
+      const copy = { ...prev };
+      if (nextQty <= 0) delete copy[id];
+      else copy[id] = { ...prev[id], qty: nextQty };
+      return copy;
+    });
+  }
+  function removeItem(id) {
+    setCart((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-white to-slate-50 text-slate-800">
+      {/* Header */}
+      <header className="sticky top-0 z-40 backdrop-blur supports-[backdrop-filter]:bg-white/60 bg-white/80 border-b">
+        <div className="mx-auto max-w-6xl px-4 py-3 flex items-center gap-3">
+          <Sparkles className="size-6" />
+          <div className="font-semibold text-xl">La Mia Bottega</div>
+          <div className="ml-auto flex items-center gap-2">
+            <div className="relative hidden sm:block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 opacity-60" />
+              <Input
+                placeholder="Cerca prodotti…"
+                className="pl-9 w-72"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger className="w-40"><SelectValue placeholder="Categoria" /></SelectTrigger>
+              <SelectContent>
+                {CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="w-44"><SelectValue placeholder="Ordina" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pop">Popolari</SelectItem>
+                <SelectItem value="price-asc">Prezzo: crescente</SelectItem>
+                <SelectItem value="price-desc">Prezzo: decrescente</SelectItem>
+                <SelectItem value="az">A → Z</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+              <SheetTrigger asChild>
+                <Button variant="default" className="gap-2">
+                  <ShoppingCart className="size-4" />
+                  <span className="hidden sm:inline">Carrello</span>
+                  <Badge variant="secondary" className="ml-1">{cartCount}</Badge>
+                </Button>
+              </SheetTrigger>
+              <SheetContent className="flex flex-col">
+                <SheetHeader>
+                  <SheetTitle>Il tuo carrello</SheetTitle>
+                  <SheetDescription>Rivedi gli articoli prima del pagamento.</SheetDescription>
+                </SheetHeader>
+
+                <div className="mt-4 space-y-3 overflow-y-auto pr-2 flex-1">
+                  {cartCount === 0 && (
+                    <p className="text-sm opacity-60">Il carrello è vuoto.</p>
+                  )}
+                  {Object.values(cart).map(({ product, qty }) => (
+                    <Card key={product.id} className="overflow-hidden">
+                      <CardContent className="p-3 grid grid-cols-[64px_1fr_auto] gap-3 items-center">
+                        <img src={product.img} alt={product.name} className="w-16 h-16 object-cover rounded-xl" />
+                        <div>
+                          <div className="font-medium leading-tight">{product.name}</div>
+                          <div className="text-sm opacity-70">{currency(product.price)}</div>
+                          <div className="mt-2 flex items-center gap-2">
+                            <Button size="icon" variant="outline" onClick={() => dec(product.id)}>
+                              <Minus className="size-4" />
+                            </Button>
+                            <span className="w-8 text-center">{qty}</span>
+                            <Button size="icon" variant="outline" onClick={() => inc(product.id)}>
+                              <Plus className="size-4" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-2">
+                          <div className="font-semibold">{currency(qty * product.price)}</div>
+                          <Button size="icon" variant="ghost" onClick={() => removeItem(product.id)}>
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+
+                <SheetFooter className="mt-3">
+                  <div className="w-full space-y-3">
+                    <div className="flex items-center justify-between text-sm">
+                      <span>Totale</span>
+                      <span className="font-semibold">{currency(cartTotal)}</span>
+                    </div>
+                    <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
+                      <DialogTrigger asChild>
+                        <Button disabled={cartCount === 0} className="w-full">
+                          Procedi al checkout
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Checkout</DialogTitle>
+                          <DialogDescription>Compila i dati per completare l'ordine (demo).</DialogDescription>
+                        </DialogHeader>
+                        <form
+                          className="grid gap-3"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            setCheckoutOpen(false);
+                            setCartOpen(false);
+                            alert("Ordine confermato! (demo)");
+                          }}
+                        >
+                          <div className="grid gap-1">
+                            <Label>Nome e cognome</Label>
+                            <Input required placeholder="Mario Rossi" />
+                          </div>
+                          <div className="grid gap-1">
+                            <Label>Email</Label>
+                            <Input required type="email" placeholder="mario@example.com" />
+                          </div>
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            <div className="grid gap-1">
+                              <Label>Indirizzo</Label>
+                              <Input required placeholder="Via Roma 1" />
+                            </div>
+                            <div className="grid gap-1">
+                              <Label>Città</Label>
+                              <Input required placeholder="Milano" />
+                            </div>
+                          </div>
+                          <div className="grid sm:grid-cols-3 gap-3">
+                            <div className="grid gap-1">
+                              <Label>CAP</Label>
+                              <Input required placeholder="20100" />
+                            </div>
+                            <div className="grid gap-1">
+                              <Label>Metodo di pagamento</Label>
+                              <Select defaultValue="card">
+                                <SelectTrigger><SelectValue placeholder="Seleziona" /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="card">Carta</SelectItem>
+                                  <SelectItem value="paypal">PayPal</SelectItem>
+                                  <SelectItem value="cod">Contrassegno</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="grid gap-1">
+                              <Label>Note</Label>
+                              <Input placeholder="Citofono 3B…" />
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <Button type="submit" className="gap-2">
+                              <Check className="size-4" /> Conferma ordine
+                            </Button>
+                          </DialogFooter>
+                        </form>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </SheetFooter>
+              </SheetContent>
+            </Sheet>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="mx-auto max-w-6xl px-4 py-10">
+        <div className="grid md:grid-cols-2 gap-8 items-center">
+          <div>
+            <motion.h1
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+              className="text-3xl md:text-4xl font-bold tracking-tight"
+            >
+              Vendi e spedisci in un attimo
+            </motion.h1>
+            <p className="mt-3 text-slate-600">
+              Questo è un starter e‑commerce pronto all'uso: prodotti, ricerca, categorie,
+              carrello e un checkout demo. Personalizzalo con le tue foto e prezzi.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <Button onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })}>
+                Sfoglia il catalogo
+              </Button>
+              <Button variant="outline" onClick={() => setCartOpen(true)} className="gap-2">
+                <ShoppingCart className="size-4" /> Carrello ({cartCount})
+              </Button>
+            </div>
+          </div>
+          <div className="relative">
+            <div className="aspect-[4/3] rounded-3xl overflow-hidden shadow-xl">
+              <img
+                src="https://images.unsplash.com/photo-1520975922131-c6ca8d07b09b?q=80&w=1600&auto=format&fit=crop"
+                alt="Hero"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="absolute -bottom-4 left-4 bg-white rounded-2xl shadow p-3 flex items-center gap-2">
+              <SlidersHorizontal className="size-4" />
+              <span className="text-sm">Filtra e ordina facilmente</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Catalog */}
+      <section id="catalogo" className="mx-auto max-w-6xl px-4 pb-16">
+        <div className="mb-4 flex items-center gap-2 sm:hidden">
+          <Search className="size-4 opacity-60" />
+          <Input
+            placeholder="Cerca prodotti…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-5">
+          <AnimatePresence>
+            {items.map((p) => (
+              <motion.div key={p.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <Card className="overflow-hidden group">
+                  <div className="aspect-[4/3] overflow-hidden">
+                    <img src={p.img} alt={p.name} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  </div>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">{p.name}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="flex items-center justify-between">
+                      <div className="font-semibold">{currency(p.price)}</div>
+                      <div className="flex gap-1 flex-wrap">
+                        {p.tags.map((t) => (
+                          <Badge key={t} variant="secondary" className="rounded-full">{t}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mt-3">
+                      <Button className="w-full" onClick={() => addToCart(p)}>Aggiungi al carrello</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+        {items.length === 0 && (
+          <div className="text-center py-10 opacity-60">Nessun prodotto trovato.</div>
+        )}
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t py-8 text-center text-sm text-slate-500">
+        © {new Date().getFullYear()} La Mia Bottega · <a className="underline" href="#">Termini</a> · <a className="underline" href="#">Privacy</a>
+      </footer>
+    </div>
+  );
+}
